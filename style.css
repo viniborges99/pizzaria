@@ -626,3 +626,98 @@ main {
         }
     }
 }
+/* Campos obrigatórios que faltam */
+.campo-erro {
+    border-color: var(--red) !important;
+    background: #fff5f5 !important;
+}
+
+.aviso-erro {
+    color: var(--red);
+    font-size: 0.82rem;
+    font-weight: 800;
+    margin: -6px 0 10px 4px;
+}
+
+/* Sugestões de bairro parecido */
+.sugestoes-bairro {
+    background: #f1f8f2;
+    border: 1px solid #cfe5d3;
+    border-radius: 12px;
+    padding: 10px;
+    margin-top: 8px;
+}
+
+.sugestoes-bairro p {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--green);
+    margin-bottom: 6px;
+}
+
+.sugestoes-bairro button {
+    display: inline-block;
+    margin: 0 6px 6px 0;
+    border: 2px solid var(--green);
+    background: #fff;
+    color: var(--green);
+    border-radius: 999px;
+    padding: 8px 12px;
+    min-height: 40px;
+    font: 800 0.85rem 'Nunito', sans-serif;
+    cursor: pointer;
+}
+
+/* Abas Salgadas / Doces na escolha de sabor */
+.picker-abas {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.picker-aba {
+    flex: 1;
+    border: 2px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 10px 12px;
+    min-height: 44px;
+    font: 800 0.92rem 'Nunito', sans-serif;
+    cursor: pointer;
+}
+
+.picker-aba.on {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(198, 40, 40, 0.3);
+}
+
+.picker-vazio {
+    text-align: center;
+    color: #8c7365;
+    padding: 20px 0;
+}
+
+/* Borda escolhida na montagem da pizza */
+.select-borda {
+    width: 100%;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    font: 600 0.95rem 'Nunito', sans-serif;
+    background: #fff;
+    margin-top: 4px;
+    outline: none;
+}
+
+.select-borda:focus {
+    border-color: var(--green);
+}
+
+.borda-info {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--green);
+}

@@ -10,7 +10,11 @@ const CONFIG = {
     abre: '18:00',
     fecha: '22:30',
   },
-  whatsapp: '5519991705884',
+  whatsapp: '5519991705884', // número de TESTE. Número da pizzaria: '5519995868821'
+
+  // MODO TESTE: true = aceita pedidos mesmo com a loja fechada.
+  // ⚠️ Antes de lançar para os clientes, volte para false e troque o número acima.
+  modoTeste: true,
 
   /* TAXA DE ENTREGA POR DISTÂNCIA
      Regra: até "kmInclusos" paga a taxa mínima. A partir daí soma "valorPorKm"
@@ -87,8 +91,8 @@ const CONFIG = {
     { nome: 'Vila Maschietto', km: 3 },
     { nome: 'Vila Pereira', km: 5 },
     { nome: 'Vila Verde', km: 3 },
-    // Zonas rurais: basta informar os km. A partir de 12 km a taxa já fica no teto de R$15.
-    // { nome: 'Zona Rural - Exemplo', km: 14 },
+    // Zona rural: taxa fixa máxima. O cliente descreve o local no campo de endereço.
+    { nome: 'Zona Rural', taxa: 15.0 },
   ],
 
   // Categorias do Cardápio
@@ -254,6 +258,7 @@ const cart = {};
 
 let taxaEntrega = 0.0;
 let bairroSelecionado = null;
+let taxaACombinar = false; // true quando o bairro do cliente não está na lista
 
 let montagemAtual = {
   catId: null,
@@ -265,6 +270,7 @@ let montagemAtual = {
 
 // Verifica se a pizzaria está aberta agora (pelo relógio do celular do cliente)
 function lojaAberta() {
+  if (CONFIG.modoTeste) return true;
   const h = CONFIG.horario;
   const agora = new Date();
   const minutos = agora.getHours() * 60 + agora.getMinutes();
@@ -346,10 +352,11 @@ function buildMenu() {
 
         const btnP = document.createElement('button');
         btnP.innerHTML = `<span class="tam">Pequena (-R$5)</span>${R(precoG - 5.0)}`;
-        btnP.onclick = () => {
-          addPizzaDireta(cat.id, [[cod, nome, precoG]], 'Pequena');
-        };
+        btnP.onclick = () => iniciarMontagemPizza(cat.id, cod, nome, precoG, 'Pequena');
         optsEl.appendChild(btnP);
+      } else if (cat.id === 'bordas') {
+        // A borda é escolhida junto com a pizza, na janela de montar
+        optsEl.innerHTML = `<span class="borda-info">${R(precoG)} · escolha ao montar sua pizza</span>`;
       } else {
         const btn = document.createElement('button');
         btn.innerHTML = `<span class="tam">${cat.tamanhos[0]}</span>${R(precoG)}`;
@@ -386,6 +393,11 @@ function carregarListaBairros() {
     opt.textContent = `${b.nome} (+${R(calcularTaxaBairro(b))})`;
     selectBairro.appendChild(opt);
   });
+
+  const outro = document.createElement('option');
+  outro.value = 'outro';
+  outro.textContent = '📍 Meu bairro não está na lista (taxa a combinar)';
+  selectBairro.appendChild(outro);
 }
 
 function alternarTipoEntrega() {
@@ -396,6 +408,7 @@ function alternarTipoEntrega() {
   if (tipo === 'retirada') {
     boxBairro.style.display = 'none';
     taxaEntrega = 0.0;
+    taxaACombinar = false;
     bairroSelecionado = 'Retirada no Balcão';
     campoEnd.placeholder = 'Ponto de referência (Opcional)';
   } else {
@@ -413,11 +426,142 @@ function alternarPagamento() {
   if (!dinheiro) $('troco').value = '';
 }
 
+// Marca um campo obrigatório que ficou faltando (borda vermelha + aviso embaixo)
+function marcarErro(id, texto) {
+  const campo = $(id);
+  if (!campo) return;
+  campo.classList.add('campo-erro');
+  const aviso = document.createElement('div');
+  aviso.className = 'aviso-erro';
+  aviso.dataset.para = id;
+  aviso.textContent = '⚠️ ' + texto;
+  campo.insertAdjacentElement('afterend', aviso);
+}
+
+function limparErro(id) {
+  const campo = $(id);
+  if (campo) campo.classList.remove('campo-erro');
+  document.querySelectorAll(`.aviso-erro[data-para="${id}"]`).forEach((el) => el.remove());
+}
+
+function limparErros() {
+  document.querySelectorAll('.campo-erro').forEach((el) => el.classList.remove('campo-erro'));
+  document.querySelectorAll('.aviso-erro').forEach((el) => el.remove());
+}
+
+// Some o aviso assim que o cliente mexe no campo
+['cli', 'end', 'select-bairro', 'bairro-outro', 'pagamento', 'troco'].forEach((id) => {
+  const campo = $(id);
+  if (!campo) return;
+  campo.addEventListener('input', () => limparErro(id));
+  campo.addEventListener('change', () => limparErro(id));
+});
+
+// Deixa o texto sem acento e em minúsculas, para comparar nomes de bairro
+function normalizar(txt) {
+  return txt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+// Distância entre duas palavras (quantas letras trocar), para achar erros de digitação
+function distancia(a, b) {
+  const m = [];
+  for (let i = 0; i <= a.length; i++) m[i] = [i];
+  for (let j = 0; j <= b.length; j++) m[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return m[a.length][b.length];
+}
+
+// Procura na lista bairros parecidos com o que o cliente digitou.
+// Palavras comuns (jardim, vila, são...) valem pouco, para não sugerir bairros só por elas.
+const PALAVRAS_COMUNS = ['jardim', 'jd', 'vila', 'vl', 'residencial', 'parque', 'portal', 'sao', 'santa', 'santo', 'bairro', 'dos', 'das', 'de', 'do', 'da'];
+
+function bairrosParecidos(digitado) {
+  const q = normalizar(digitado);
+  if (q.length < 3) return [];
+  const palavrasQ = q.split(' ').filter((w) => w.length >= 3 && !PALAVRAS_COMUNS.includes(w));
+
+  const pontuados = CONFIG.bairros.map((b) => {
+    const n = normalizar(b.nome);
+    if (n === q) return { b, pontos: 100 };
+    let pontos = n.includes(q) || q.includes(n) ? 50 : 0;
+    const palavrasN = n.split(' ').filter((w) => !PALAVRAS_COMUNS.includes(w));
+    palavrasQ.forEach((wq) => {
+      let melhor = 0;
+      palavrasN.forEach((wn) => {
+        if (wn === wq) melhor = Math.max(melhor, 20);
+        else if (wn.length >= 3 && wn.startsWith(wq)) melhor = Math.max(melhor, 15);
+        else {
+          const dist = distancia(wq, wn);
+          const limite = wq.length >= 6 ? 2 : 1;
+          if (dist <= limite) melhor = Math.max(melhor, 12 - dist * 2);
+        }
+      });
+      pontos += melhor;
+    });
+    return { b, pontos };
+  });
+
+  const achados = pontuados.filter((x) => x.pontos > 0).sort((x, y) => y.pontos - x.pontos);
+  if (!achados.length) return [];
+  const melhor = achados[0].pontos;
+  return achados.filter((x) => x.pontos >= melhor * 0.6).slice(0, 4).map((x) => x.b);
+}
+
+function mostrarSugestoesBairro() {
+  const box = $('sugestoes-bairro');
+  const achados = bairrosParecidos($('bairro-outro').value);
+  if (!achados.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = '<p>Seu bairro é algum destes? Toque para escolher:</p>';
+  achados.forEach((b) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = `${b.nome} (+${R(calcularTaxaBairro(b))})`;
+    btn.onclick = () => escolherBairroDaLista(b.nome);
+    box.appendChild(btn);
+  });
+}
+
+function escolherBairroDaLista(nome) {
+  const sb = $('select-bairro');
+  for (let i = 0; i < sb.options.length; i++) {
+    if (sb.options[i].dataset.nome === nome) sb.selectedIndex = i;
+  }
+  $('bairro-outro').value = '';
+  $('sugestoes-bairro').hidden = true;
+  limparErro('bairro-outro');
+  limparErro('select-bairro');
+  atualizarTaxaPorBairro();
+}
+
 function atualizarTaxaPorBairro() {
   const selectBairro = $('select-bairro');
-  if (selectBairro && selectBairro.selectedIndex > 0) {
+  const campoOutro = $('bairro-outro');
+  const outro = selectBairro && selectBairro.value === 'outro';
+  campoOutro.style.display = outro ? 'block' : 'none';
+  if (outro) mostrarSugestoesBairro();
+  else $('sugestoes-bairro').hidden = true;
+  taxaACombinar = outro;
+
+  if (outro) {
+    // Bairro fora da lista: o cliente digita o nome e a pizzaria combina a taxa pelo WhatsApp
+    taxaEntrega = 0.0;
+    bairroSelecionado = campoOutro.value.trim() || null;
+    $('end').placeholder = 'Rua, Número e Complemento';
+  } else if (selectBairro && selectBairro.selectedIndex > 0) {
     taxaEntrega = parseFloat(selectBairro.value);
     bairroSelecionado = selectBairro.options[selectBairro.selectedIndex].dataset.nome;
+    $('end').placeholder = bairroSelecionado === 'Zona Rural'
+      ? 'Sítio/estrada e ponto de referência (ex: Sítio Boa Vista, estrada do ...)'
+      : 'Rua, Número e Complemento';
   } else {
     taxaEntrega = 0.0;
     bairroSelecionado = null;
@@ -431,6 +575,7 @@ function iniciarMontagemPizza(catId, codInicial, nomeInicial, precoInicial, tama
     tamanho: tamanhoEscolhido,
     qtdSabores: 1,
     sabores: [[codInicial, nomeInicial, precoInicial]],
+    borda: null,
     indexEditando: editKey,
   };
   abrirModalFracao();
@@ -479,18 +624,29 @@ function renderizarConteudoModalFracao() {
   modal.innerHTML = `
     <div class="sheet" role="dialog">
       <h2>🍕 ${montagemAtual.indexEditando ? 'Editar Pizza' : 'Montar Pizza'} (${montagemAtual.tamanho})</h2>
+      ${montagemAtual.tamanho === 'Pequena' ? '' : `
       <p style="font-size:0.85rem; color:#6a584d; margin-bottom:12px;">Escolha quantos sabores sua pizza ${montagemAtual.tamanho} vai ter:</p>
       
       <div class="opts" style="margin-bottom:16px;">
         <button type="button" class="${montagemAtual.qtdSabores === 1 ? 'active-fracao' : ''}" onclick="mudarQtdSabores(1)">1 Sabor (Inteira)</button>
         <button type="button" class="${montagemAtual.qtdSabores === 2 ? 'active-fracao' : ''}" onclick="mudarQtdSabores(2)">2 Sabores (1/2)</button>
         <button type="button" class="${montagemAtual.qtdSabores === 3 ? 'active-fracao' : ''}" onclick="mudarQtdSabores(3)">3 Sabores (1/3)</button>
-      </div>
+      </div>`}
 
       <div id="lista-sabores-container">${saboresHtml}</div>
 
+      <div class="sabor-row">
+        <label for="select-borda"><strong>🧀 Borda recheada:</strong></label>
+        <select id="select-borda" class="select-borda" onchange="mudarBorda(this.value)">
+          <option value="">Sem borda</option>
+          ${listaBordas()
+            .map(([c, n, d, p]) => `<option value="${c}" ${montagemAtual.borda && montagemAtual.borda[0] === c ? 'selected' : ''}>${n} (+${R(p)})</option>`)
+            .join('')}
+        </select>
+      </div>
+
       <div style="margin: 16px 0; font-weight:800; font-size:1.1rem; text-align:center; color:var(--green);" id="preview-preco">
-        Preço calculado: ${R(calcularPrecoAtual())}
+        Preço calculado: ${R(precoPizzaComBorda())}
       </div>
 
       <button class="send" onclick="salvarPizzaMontada()">✅ ${montagemAtual.indexEditando ? 'Salvar Alterações' : 'Adicionar ao Pedido'}</button>
@@ -512,25 +668,33 @@ function abrirEscolhaSabor(idx) {
     document.body.appendChild(picker);
   }
   const atual = (montagemAtual.sabores[idx] || montagemAtual.sabores[0])[0];
+  const categoriasPizza = ['salgadas', 'doces'].map((id) => CONFIG.categorias.find((c) => c.id === id));
+  // A lista abre na aba da pizza que o cliente começou a montar
+  let abaAtual = montagemAtual.catId === 'doces' ? 'doces' : 'salgadas';
 
   picker.innerHTML = `
     <div class="sheet picker-sheet" role="dialog" aria-label="Escolher sabor ${idx + 1}">
       <h2>Escolha o sabor ${idx + 1}</h2>
       <input type="text" class="picker-busca" placeholder="🔍 Buscar sabor ou ingrediente (ex: bacon)">
-      <div class="picker-lista">
-        ${['salgadas', 'doces']
-          .map((catId) => {
-            const cat = CONFIG.categorias.find((c) => c.id === catId);
-            return `<h3 class="picker-cat">${cat.nome}</h3>` +
-              cat.itens
-                .map(([c, n, d, p]) => `
-                  <button type="button" class="picker-item${c === atual ? ' atual' : ''}" data-cod="${c}" data-busca="${`${c} ${n} ${d}`.toLowerCase()}">
-                    <span class="pi-topo"><strong>#${c} ${n}</strong><span class="pi-preco">${R(p)}</span></span>
-                    <span class="pi-desc">${d}</span>
-                  </button>`)
-                .join('');
-          })
+      <div class="picker-abas" role="tablist">
+        ${categoriasPizza
+          .map((cat) => `<button type="button" role="tab" class="picker-aba" data-cat="${cat.id}">${cat.id === 'doces' ? '🍫 Doces' : '🍕 Salgadas'}</button>`)
           .join('')}
+      </div>
+      <div class="picker-lista">
+        ${categoriasPizza
+          .map((cat) =>
+            `<h3 class="picker-cat" data-cat="${cat.id}">${cat.nome}</h3>` +
+            cat.itens
+              .map(([c, n, d, p]) => `
+                <button type="button" class="picker-item${c === atual ? ' atual' : ''}" data-cat="${cat.id}" data-cod="${c}" data-busca="${`${c} ${n} ${d}`.toLowerCase()}">
+                  <span class="pi-topo"><strong>#${c} ${n}</strong><span class="pi-preco">${R(p)}</span></span>
+                  <span class="pi-desc">${d}</span>
+                </button>`)
+              .join('')
+          )
+          .join('')}
+        <p class="picker-vazio" hidden>Nenhum sabor encontrado.</p>
       </div>
       <button type="button" class="close" onclick="$('escolha-sabor').classList.remove('show')">← Voltar</button>
     </div>
@@ -548,26 +712,44 @@ function abrirEscolhaSabor(idx) {
   });
 
   const busca = picker.querySelector('.picker-busca');
-  busca.oninput = () => {
+  const lista = picker.querySelector('.picker-lista');
+
+  // Mostra a aba escolhida. Com algo digitado na busca, procura nas duas categorias.
+  const filtrar = () => {
     const q = busca.value.toLowerCase().trim();
+    let algum = false;
     picker.querySelectorAll('.picker-item').forEach((el) => {
-      el.style.display = el.dataset.busca.includes(q) ? '' : 'none';
+      const mostra = q ? el.dataset.busca.includes(q) : el.dataset.cat === abaAtual;
+      el.style.display = mostra ? '' : 'none';
+      if (mostra) algum = true;
     });
-    // Esconde o título da categoria quando nenhum sabor dela aparece na busca
     picker.querySelectorAll('.picker-cat').forEach((h) => {
-      let el = h.nextElementSibling;
-      let algum = false;
-      while (el && el.classList.contains('picker-item')) {
-        if (el.style.display !== 'none') algum = true;
-        el = el.nextElementSibling;
-      }
-      h.style.display = algum ? '' : 'none';
+      const temItem = [...picker.querySelectorAll(`.picker-item[data-cat="${h.dataset.cat}"]`)].some((el) => el.style.display !== 'none');
+      // Sem busca, o título da categoria some (a aba já diz qual é)
+      h.style.display = q && temItem ? '' : 'none';
     });
+    picker.querySelectorAll('.picker-aba').forEach((t) => {
+      const on = !q && t.dataset.cat === abaAtual;
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-selected', on);
+    });
+    picker.querySelector('.picker-vazio').hidden = algum;
   };
 
+  picker.querySelectorAll('.picker-aba').forEach((t) => {
+    t.onclick = () => {
+      abaAtual = t.dataset.cat;
+      busca.value = '';
+      filtrar();
+      lista.scrollTop = 0;
+    };
+  });
+  busca.oninput = filtrar;
+
+  filtrar();
   picker.classList.add('show');
   const sel = picker.querySelector('.picker-item.atual');
-  if (sel) sel.scrollIntoView({ block: 'center' });
+  if (sel && sel.style.display !== 'none') sel.scrollIntoView({ block: 'center' });
 }
 
 function mudarQtdSabores(qtd) {
@@ -577,6 +759,21 @@ function mudarQtdSabores(qtd) {
   }
   montagemAtual.sabores = montagemAtual.sabores.slice(0, qtd);
   renderizarConteudoModalFracao();
+}
+
+function listaBordas() {
+  const cat = CONFIG.categorias.find((c) => c.id === 'bordas');
+  return cat ? cat.itens : [];
+}
+
+function mudarBorda(cod) {
+  const b = listaBordas().find((x) => x[0] === cod);
+  montagemAtual.borda = b ? [b[0], b[1], b[3]] : null;
+  $('preview-preco').textContent = 'Preço calculado: ' + R(precoPizzaComBorda());
+}
+
+function precoPizzaComBorda() {
+  return calcularPrecoAtual() + (montagemAtual.borda ? montagemAtual.borda[2] : 0);
 }
 
 function calcularPrecoAtual() {
@@ -590,9 +787,14 @@ function calcularPrecoAtual() {
 }
 
 function salvarPizzaMontada() {
-  const precoFinal = calcularPrecoAtual();
+  const precoFinal = precoPizzaComBorda();
   const nomesSabores = montagemAtual.sabores.map((s) => `#${s[0]} ${s[1]}`).join(' / ');
-  const nomeCompleto = `Pizza ${montagemAtual.tamanho} (${montagemAtual.sabores.length} Sabor${montagemAtual.sabores.length > 1 ? 'es' : ''}: ${nomesSabores})`;
+  const borda = montagemAtual.borda;
+  const nomeCompleto =
+    montagemAtual.sabores.length > 1
+      ? `Pizza ${montagemAtual.tamanho} (${montagemAtual.sabores.length} Sabores: ${nomesSabores})`
+      : `Pizza ${montagemAtual.tamanho} (${nomesSabores})`;
+  const nomeFinal = borda ? `${nomeCompleto} + ${borda[1]}` : nomeCompleto;
 
   // Ao editar, mantém a quantidade que o cliente já tinha escolhido
   let qtdAnterior = 1;
@@ -601,16 +803,17 @@ function salvarPizzaMontada() {
     delete cart[montagemAtual.indexEditando];
   }
 
-  const chaveCarrinho = `${montagemAtual.catId}|${montagemAtual.tamanho}|${nomesSabores}`;
+  const chaveCarrinho = `${montagemAtual.catId}|${montagemAtual.tamanho}|${nomesSabores}|${borda ? borda[0] : 'sem-borda'}`;
   if (!cart[chaveCarrinho]) {
     cart[chaveCarrinho] = {
-      nome: nomeCompleto,
+      nome: nomeFinal,
       tam: montagemAtual.tamanho,
       preco: precoFinal,
       q: 0,
       isPizzaFracionada: true,
       catId: montagemAtual.catId,
       saboresOriginais: [...montagemAtual.sabores],
+      borda: borda,
     };
   }
   cart[chaveCarrinho].q += qtdAnterior;
@@ -660,10 +863,69 @@ function editarItemCarrinho(k) {
       tamanho: item.tam,
       qtdSabores: item.saboresOriginais.length,
       sabores: JSON.parse(JSON.stringify(item.saboresOriginais)),
+      borda: item.borda || null,
       indexEditando: k,
     };
     abrirModalFracao();
   }
+}
+
+// ---- Guardar carrinho e dados do cliente no próprio celular (localStorage) ----
+const CHAVE_CARRINHO = 'zipittus_carrinho';
+const CHAVE_CLIENTE = 'zipittus_cliente';
+const VALIDADE_CARRINHO = 12 * 60 * 60 * 1000; // carrinho guardado por até 12 horas
+
+function salvarCarrinho() {
+  try {
+    localStorage.setItem(CHAVE_CARRINHO, JSON.stringify({ quando: Date.now(), itens: cart }));
+  } catch (e) {}
+}
+
+function restaurarCarrinho() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_CARRINHO));
+    if (!salvo || Date.now() - salvo.quando > VALIDADE_CARRINHO) return;
+    Object.assign(cart, salvo.itens || {});
+  } catch (e) {}
+}
+
+function salvarCliente() {
+  try {
+    const sb = $('select-bairro');
+    localStorage.setItem(
+      CHAVE_CLIENTE,
+      JSON.stringify({
+        nome: $('cli').value.trim(),
+        endereco: $('end').value.trim(),
+        tipo: $('tipo-entrega').value,
+        bairro: sb.value === 'outro' ? 'outro' : (sb.options[sb.selectedIndex] || {}).dataset?.nome || '',
+        bairroOutro: $('bairro-outro').value.trim(),
+      })
+    );
+  } catch (e) {}
+}
+
+function restaurarCliente() {
+  let c = null;
+  try {
+    c = JSON.parse(localStorage.getItem(CHAVE_CLIENTE));
+  } catch (e) {}
+  if (!c) return;
+  $('cli').value = c.nome || '';
+  $('end').value = c.endereco || '';
+  $('tipo-entrega').value = c.tipo === 'retirada' ? 'retirada' : 'entrega';
+  const sb = $('select-bairro');
+  if (c.bairro === 'outro') {
+    sb.value = 'outro';
+    $('bairro-outro').value = c.bairroOutro || '';
+  } else if (c.bairro) {
+    for (let i = 0; i < sb.options.length; i++) {
+      if (sb.options[i].dataset.nome === c.bairro) sb.selectedIndex = i;
+    }
+  }
+  alternarTipoEntrega();
+  // o endereço salvo pode ter sido apagado pelo placeholder da retirada; recoloca
+  $('end').value = c.endereco || '';
 }
 
 function updateCart() {
@@ -675,7 +937,8 @@ function updateCart() {
   $('bar').classList.toggle('show', totalQtd > 0);
   $('qtd').textContent = `Ver pedido (${totalQtd} ${totalQtd === 1 ? 'item' : 'itens'})`;
   $('sub').textContent = R(subtotalVal);
-  $('total').textContent = R(totalVal);
+  const tipoAtual = $('tipo-entrega') ? $('tipo-entrega').value : 'entrega';
+  $('total').textContent = taxaACombinar && tipoAtual === 'entrega' && subtotalVal > 0 ? R(totalVal) + ' + entrega' : R(totalVal);
 
   const lista = $('lista');
   lista.innerHTML = '';
@@ -690,7 +953,7 @@ function updateCart() {
 
       let botaoEditar = '';
       if (item.isPizzaFracionada) {
-        botaoEditar = `<button type="button" onclick="editarItemCarrinho('${k}')" style="background:none; border:none; color:var(--green); font-size:0.75rem; font-weight:800; cursor:pointer; padding:0; margin-top:2px;">✏️ Editar sabores</button>`;
+        botaoEditar = `<button type="button" onclick="editarItemCarrinho('${k}')" style="background:none; border:none; color:var(--green); font-size:0.75rem; font-weight:800; cursor:pointer; padding:0; margin-top:2px;">✏️ Editar pizza</button>`;
       }
 
       row.innerHTML = `
@@ -719,7 +982,7 @@ function updateCart() {
     if (tipo === 'retirada') {
       rowTaxa.innerHTML = `<div><strong>🏪 Retirada no Balcão</strong></div><div style="font-weight:800; color:var(--green); white-space:nowrap;">R$ 0,00</div>`;
     } else {
-      rowTaxa.innerHTML = `<div><strong>🛵 Taxa de Entrega (${bairroSelecionado || 'Selecione o Bairro'})</strong></div><div style="font-weight:800; color:var(--red); white-space:nowrap;">${R(taxaEntrega)}</div>`;
+      rowTaxa.innerHTML = `<div><strong>🛵 Taxa de Entrega (${bairroSelecionado || 'Selecione o Bairro'})</strong></div><div style="font-weight:800; color:var(--red); white-space:nowrap;">${taxaACombinar ? 'a combinar' : R(taxaEntrega)}</div>`;
     }
     lista.appendChild(rowTaxa);
   }
@@ -727,6 +990,8 @@ function updateCart() {
   if (totalQtd === 0) {
     $('veil').classList.remove('show');
   }
+
+  salvarCarrinho();
 }
 
 function filterItems() {
@@ -803,36 +1068,38 @@ $('enviar').onclick = () => {
   const pagamento = $('pagamento').value;
   const trocoTexto = $('troco').value.trim();
 
-  if (!nome) {
-    alert('Por favor, preencha seu nome!');
-    return;
-  }
+  // Confere todos os campos obrigatórios de uma vez e marca em vermelho o que falta
+  limparErros();
+  const erros = [];
+  if (!nome) erros.push(['cli', 'Preencha seu nome']);
 
   if (tipo === 'entrega') {
-    if (!bairroSelecionado) {
-      alert('Por favor, selecione seu bairro para calcular a entrega!');
-      return;
+    if (taxaACombinar) {
+      if (!bairroSelecionado) erros.push(['bairro-outro', 'Digite o nome do seu bairro']);
+    } else if (!bairroSelecionado) {
+      erros.push(['select-bairro', 'Escolha seu bairro']);
     }
-    if (!end) {
-      alert('Por favor, preencha o endereço de entrega (Rua e Número)!');
-      return;
-    }
+    if (!end) erros.push(['end', 'Preencha o endereço de entrega']);
   }
 
-  if (!pagamento) {
-    alert('Por favor, escolha a forma de pagamento!');
-    return;
-  }
+  if (!pagamento) erros.push(['pagamento', 'Escolha a forma de pagamento']);
 
-  // Confere o troco (aceita "100", "100,00" ou "R$ 100")
+  // Confere o troco (o campo só aceita números inteiros, ex: 100)
   const totalPedido = keys.reduce((t, k) => t + cart[k].q * cart[k].preco, 0) + taxaEntrega;
   let trocoPara = null;
   if (pagamento === 'Dinheiro' && trocoTexto) {
-    trocoPara = parseFloat(trocoTexto.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+    trocoPara = parseInt(trocoTexto.replace(/\D/g, ''), 10);
     if (isNaN(trocoPara) || trocoPara < totalPedido) {
-      alert('O valor do troco precisa ser maior que o total do pedido (' + R(totalPedido) + ').');
-      return;
+      erros.push(['troco', 'O troco precisa ser maior que o total (' + R(totalPedido) + ')']);
     }
+  }
+
+  if (erros.length) {
+    erros.forEach(([id, texto]) => marcarErro(id, texto));
+    const primeiro = $(erros[0][0]);
+    primeiro.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    primeiro.focus({ preventScroll: true });
+    return;
   }
 
   let subtotal = 0;
@@ -843,7 +1110,9 @@ $('enviar').onclick = () => {
     msg += `*Tipo:* Retirada no Balcão (Sem taxa)\n`;
   } else {
     msg += `*Endereço:* ${end}\n`;
-    msg += `*Bairro:* ${bairroSelecionado}\n`;
+    msg += taxaACombinar
+      ? `*Bairro:* ${bairroSelecionado} ⚠️ (não cadastrado - taxa a confirmar)\n`
+      : `*Bairro:* ${bairroSelecionado}\n`;
   }
 
   if (obs) msg += `*Obs:* ${obs}\n`;
@@ -865,16 +1134,27 @@ $('enviar').onclick = () => {
   if (tipo === 'retirada') {
     msg += `Taxa de Entrega: R$ 0,00 (Retirada)\n`;
   } else {
-    msg += `Taxa de Entrega (${bairroSelecionado}): ${R(taxaEntrega)}\n`;
+    msg += taxaACombinar
+      ? `Taxa de Entrega (${bairroSelecionado}): A COMBINAR\n`
+      : `Taxa de Entrega (${bairroSelecionado}): ${R(taxaEntrega)}\n`;
   }
 
-  msg += `*TOTAL GERAL: ${R(totalGeral)}*\n\n`;
+  msg += taxaACombinar && tipo === 'entrega'
+    ? `*TOTAL: ${R(totalGeral)} + taxa de entrega a combinar*\n\n`
+    : `*TOTAL GERAL: ${R(totalGeral)}*\n\n`;
   msg += `*Pagamento:* ${pagamento}\n`;
   if (pagamento === 'Dinheiro') {
-    msg += trocoPara ? `*Troco para:* ${R(trocoPara)} (levar ${R(trocoPara - totalGeral)} de troco)\n` : `*Troco:* não precisa\n`;
+    if (trocoPara && taxaACombinar && tipo === 'entrega') {
+      msg += `*Troco para:* ${R(trocoPara)} (calcular depois de combinar a entrega)\n`;
+    } else {
+      msg += trocoPara ? `*Troco para:* ${R(trocoPara)} (levar ${R(trocoPara - totalGeral)} de troco)\n` : `*Troco:* não precisa\n`;
+    }
   }
 
   const url = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
+
+  // Guarda nome, endereço e bairro para o próximo pedido
+  salvarCliente();
 
   // 1. Abre a conversa no WhatsApp
   window.open(url, '_blank');
@@ -883,8 +1163,6 @@ $('enviar').onclick = () => {
   Object.keys(cart).forEach((k) => delete cart[k]);
 
   // 3. Limpa os campos do formulário
-  $('cli').value = '';
-  $('end').value = '';
   $('obs').value = '';
   $('pagamento').value = '';
   alternarPagamento();
@@ -899,6 +1177,9 @@ window.onload = () => {
   setInterval(atualizarStatusLoja, 60000);
   buildMenu();
   carregarListaBairros();
+  restaurarCarrinho(); // primeiro o carrinho, para não ser apagado ao restaurar o bairro
+  restaurarCliente();
+  updateCart();
   CONFIG.categorias.forEach((cat) => {
     const el = $('cat-' + cat.id);
     if (el) io.observe(el);

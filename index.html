@@ -65,6 +65,8 @@
         <select id="select-bairro" onchange="atualizarTaxaPorBairro()" style="width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 10px; font: 600 0.9rem 'Nunito', sans-serif; background: #fff; outline: none;">
           <!-- Preenchido via JS -->
         </select>
+        <input id="bairro-outro" placeholder="Digite o nome do seu bairro" oninput="atualizarTaxaPorBairro()" style="display: none; width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 12px; font: 600 16px 'Nunito', sans-serif; margin-top: 8px; outline: none;">
+        <div id="sugestoes-bairro" class="sugestoes-bairro" hidden></div>
       </div>
     </div>
 
@@ -86,7 +88,7 @@
       <option value="Cartão de Débito">Cartão de Débito (maquininha)</option>
       <option value="Dinheiro">Dinheiro</option>
     </select>
-    <input id="troco" inputmode="decimal" placeholder="Troco para quanto? (opcional, ex: 100)" style="display: none;">
+    <input id="troco" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Troco para quanto? (só números, ex: 100)" oninput="this.value = this.value.replace(/\D/g, '')" style="display: none;">
     <button class="send" id="enviar"><span>📲 Enviar Pedido via WhatsApp</span></button>
     <button class="close" id="fechar">← Continuar escolhendo</button>
   </div>
