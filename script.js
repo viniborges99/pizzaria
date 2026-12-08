@@ -2,67 +2,93 @@
 const CONFIG = {
   nome: 'Zipittus Pizzaria Forno à Lenha',
   info: 'Quarta a domingo, das 18h às 22h30 · Entrega e retirada',
+
+  /* HORÁRIO DE FUNCIONAMENTO (usado para bloquear pedidos com a loja fechada)
+     dias: 0 = domingo, 1 = segunda, 2 = terça, 3 = quarta, 4 = quinta, 5 = sexta, 6 = sábado */
+  horario: {
+    dias: [3, 4, 5, 6, 0],
+    abre: '18:00',
+    fecha: '22:30',
+  },
   whatsapp: '5519991705884',
+
+  /* TAXA DE ENTREGA POR DISTÂNCIA
+     Regra: até "kmInclusos" paga a taxa mínima. A partir daí soma "valorPorKm"
+     a cada km, sem passar da taxa máxima. O valor é arredondado para cima
+     de 50 em 50 centavos.
+     Exemplo com os valores abaixo: 1 km = R$5 | 4 km = R$7 | 8 km = R$11 | 12 km ou mais = R$15 */
+  entrega: {
+    taxaMinima: 5.0,
+    taxaMaxima: 15.0,
+    kmInclusos: 2,
+    valorPorKm: 1.0,
+  },
+
+  /* Distância aproximada (em km, pelo caminho de carro) de cada bairro até a pizzaria.
+     Distâncias medidas no Google Maps (rota de carro a partir da R. Júlio Mesquita, 5 - Centro).
+     Para um bairro com preço especial, use "taxa" no lugar de "km": { nome: 'X', taxa: 12.0 } */
   bairros: [
-    { nome: 'Alto da Serra', taxa: 8.0 },
-    { nome: 'Beira Rio', taxa: 8.0 },
-    { nome: 'Bela Vista', taxa: 7.0 },
-    { nome: 'Bonsucesso', taxa: 8.0 },
-    { nome: 'Buenos Aires', taxa: 6.0 },
-    { nome: 'Cassuci', taxa: 8.0 },
-    { nome: 'Centro', taxa: 5.0 },
-    { nome: 'Chico Xavier', taxa: 6.0 },
-    { nome: 'Colina Verde 1', taxa: 6.0 },
-    { nome: 'Colina Verde 2', taxa: 8.0 },
-    { nome: 'Colinas São José', taxa: 6.0 },
-    { nome: 'Dionysio Guedes Barretto', taxa: 8.0 },
-    { nome: 'Distrito', taxa: 6.0 },
-    { nome: 'Domingo de Sylos', taxa: 6.0 },
-    { nome: 'Fartura', taxa: 6.0 },
-    { nome: 'Jardim Aeroporto', taxa: 7.0 },
-    { nome: 'Jardim Bela Vista', taxa: 8.0 },
-    { nome: 'Jardim Eunice', taxa: 6.0 },
-    { nome: 'Jardim Luciana', taxa: 8.0 },
-    { nome: 'Jardim Margarida', taxa: 6.0 },
-    { nome: 'Jardim Mercedes', taxa: 7.0 },
-    { nome: 'Jardim Santos Dumont', taxa: 6.0 },
-    { nome: 'Jardim São Bento', taxa: 8.0 },
-    { nome: 'João de Oliveira Machado', taxa: 7.0 },
-    { nome: 'João de Souza', taxa: 7.0 },
-    { nome: 'José Maldonado Peres', taxa: 8.0 },
-    { nome: 'Macaubas', taxa: 8.0 },
-    { nome: 'Mano Merli', taxa: 8.0 },
-    { nome: 'Mantovani', taxa: 6.0 },
-    { nome: 'Maria Boaro', taxa: 8.0 },
-    { nome: 'Maria Maldonado', taxa: 6.0 },
-    { nome: 'Monte Carlo', taxa: 6.0 },
-    { nome: 'Natal Merli', taxa: 7.0 },
-    { nome: 'Natal Merli 2', taxa: 7.0 },
-    { nome: 'Nova Belmonte', taxa: 8.0 },
-    { nome: 'Otto Bittencourt', taxa: 8.0 },
-    { nome: 'Parque Novo Mundo', taxa: 6.0 },
-    { nome: 'Paula Lima', taxa: 6.0 },
-    { nome: 'Portal Buenos Aires', taxa: 7.0 },
-    { nome: 'Portal dos Ypês', taxa: 8.0 },
-    { nome: 'Residencial dos Lagos', taxa: 7.0 },
-    { nome: 'Residencial Por do Sol', taxa: 8.0 },
-    { nome: 'Residencial Vila do Sol', taxa: 6.0 },
-    { nome: 'Santa Luzia', taxa: 7.0 },
-    { nome: 'Santa Tereza', taxa: 8.0 },
-    { nome: 'Santo Antônio', taxa: 5.0 },
-    { nome: 'São Domingos', taxa: 8.0 },
-    { nome: 'São Roque', taxa: 6.0 },
-    { nome: 'Sitio Novo', taxa: 10.0 },
-    { nome: 'vale 1', taxa: 6.0 },
-    { nome: 'vale 2', taxa: 6.0 },
-    { nome: 'vale 3', taxa: 6.0 },
-    { nome: 'vale 4', taxa: 6.0 },
-    { nome: 'Vila Brasil', taxa: 8.0 },
-    { nome: 'Vila dos Comerciarios', taxa: 6.0 },
-    { nome: 'Vila Formosa', taxa: 7.0 },
-    { nome: 'Vila Maschietto', taxa: 6.0 },
-    { nome: 'Vila Pereira', taxa: 10.0 },
-    { nome: 'Vila Verde', taxa: 6.0 },
+    { nome: 'Alto da Serra', km: 7.8 },
+    { nome: 'Beira Rio', km: 1.8 },
+    { nome: 'Bela Vista', km: 1.7 },
+    { nome: 'Bonsucesso', km: 2 },
+    { nome: 'Buenos Aires', km: 3 },
+    { nome: 'Cassuci', km: 4 },
+    { nome: 'Centro', km: 1 },
+    { nome: 'Chico Xavier', km: 4 },
+    { nome: 'Colina Verde 1', km: 3 },
+    { nome: 'Colina Verde 2', km: 4 },
+    { nome: 'Colinas São José', km: 3 },
+    { nome: 'Dionysio Guedes Barretto', km: 5 },
+    { nome: 'Distrito', km: 4 },
+    { nome: 'Domingo de Sylos', km: 3 },
+    { nome: 'Fartura', km: 3 },
+    { nome: 'Jardim Aeroporto', km: 3 },
+    { nome: 'Jardim Bela Vista', km: 5 },
+    { nome: 'Jardim Eunice', km: 3 },
+    { nome: 'Jardim Luciana', km: 5 },
+    { nome: 'Jardim Margarida', km: 3 },
+    { nome: 'Jardim Mercedes', km: 4 },
+    { nome: 'Jardim Santos Dumont', km: 3 },
+    { nome: 'Jardim São Bento', km: 5 },
+    { nome: 'João de Oliveira Machado', km: 4 },
+    { nome: 'João de Souza', km: 4 },
+    { nome: 'José Maldonado Peres', km: 5 },
+    { nome: 'Macaubas', km: 5 },
+    { nome: 'Mano Merli', km: 5 },
+    { nome: 'Mantovani', km: 3 },
+    { nome: 'Maria Boaro', km: 5 },
+    { nome: 'Maria Maldonado', km: 3 },
+    { nome: 'Monte Carlo', km: 4 },
+    { nome: 'Natal Merli', km: 4 },
+    { nome: 'Natal Merli 2', km: 4 },
+    { nome: 'Nova Belmonte', km: 5 },
+    { nome: 'Otto Bittencourt', km: 5 },
+    { nome: 'Parque Novo Mundo', km: 3 },
+    { nome: 'Paula Lima', km: 3 },
+    { nome: 'Portal Buenos Aires', km: 4 },
+    { nome: 'Portal dos Ypês', km: 5 },
+    { nome: 'Residencial dos Lagos', km: 4 },
+    { nome: 'Residencial Por do Sol', km: 5 },
+    { nome: 'Residencial Vila do Sol', km: 3 },
+    { nome: 'Santa Luzia', km: 4 },
+    { nome: 'Santa Tereza', km: 5 },
+    { nome: 'Santo Antônio', km: 1 },
+    { nome: 'São Domingos', km: 5 },
+    { nome: 'São Roque', km: 3 },
+    { nome: 'Sitio Novo', km: 7 },
+    { nome: 'vale 1', km: 3 },
+    { nome: 'vale 2', km: 3 },
+    { nome: 'vale 3', km: 3 },
+    { nome: 'vale 4', km: 3 },
+    { nome: 'Vila Brasil', km: 5 },
+    { nome: 'Vila dos Comerciarios', km: 3 },
+    { nome: 'Vila Formosa', km: 4 },
+    { nome: 'Vila Maschietto', km: 3 },
+    { nome: 'Vila Pereira', km: 5 },
+    { nome: 'Vila Verde', km: 3 },
+    // Zonas rurais: basta informar os km. A partir de 12 km a taxa já fica no teto de R$15.
+    // { nome: 'Zona Rural - Exemplo', km: 14 },
   ],
 
   // Categorias do Cardápio
@@ -237,6 +263,31 @@ let montagemAtual = {
   indexEditando: null,
 };
 
+// Verifica se a pizzaria está aberta agora (pelo relógio do celular do cliente)
+function lojaAberta() {
+  const h = CONFIG.horario;
+  const agora = new Date();
+  const minutos = agora.getHours() * 60 + agora.getMinutes();
+  const [ha, ma] = h.abre.split(':').map(Number);
+  const [hf, mf] = h.fecha.split(':').map(Number);
+  return h.dias.includes(agora.getDay()) && minutos >= ha * 60 + ma && minutos < hf * 60 + mf;
+}
+
+function atualizarStatusLoja() {
+  const aberta = lojaAberta();
+  const horario = $('horario');
+  if (horario) {
+    horario.textContent = (aberta ? '🟢 Aberto agora · ' : '🔴 Fechado agora · ') + CONFIG.info;
+    horario.classList.toggle('fechado', !aberta);
+  }
+  const aviso = $('aviso-fechado');
+  if (aviso) {
+    aviso.hidden = aberta;
+    aviso.textContent = '🔴 Estamos fechados agora. Pedidos só de ' + CONFIG.info.split('·')[0].trim().toLowerCase() + '.';
+  }
+  $('enviar').disabled = !aberta;
+}
+
 const nav = $('nav'),
   menu = $('menu');
 
@@ -250,7 +301,13 @@ function buildMenu() {
     b.innerHTML = cat.nome;
     b.onclick = () => {
       const target = $('cat-' + cat.id);
-      if (target) target.scrollIntoView({ behavior: 'smooth' });
+      if (!target) return;
+      // Enquanto a página rola até a categoria, o destaque automático fica pausado
+      // para não ficar pulando pelas categorias do meio do caminho
+      navTravada = true;
+      marcarNav(cat.id);
+      target.scrollIntoView({ behavior: 'smooth' });
+      destravarNavQuandoParar();
     };
     nav.appendChild(b);
 
@@ -305,16 +362,28 @@ function buildMenu() {
   });
 }
 
+// Calcula a taxa de um bairro pela distância (ou usa a taxa fixa, se houver)
+function calcularTaxaBairro(bairro) {
+  const e = CONFIG.entrega;
+  if (typeof bairro.taxa === 'number') return bairro.taxa;
+  const kmExtras = Math.max(0, bairro.km - e.kmInclusos);
+  let taxa = e.taxaMinima + kmExtras * e.valorPorKm;
+  taxa = Math.ceil(taxa * 2) / 2; // arredonda para cima de R$0,50 em R$0,50
+  return Math.min(e.taxaMaxima, Math.max(e.taxaMinima, taxa));
+}
+
 function carregarListaBairros() {
   const selectBairro = $('select-bairro');
   if (!selectBairro) return;
 
+  const ordenados = [...CONFIG.bairros].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
   selectBairro.innerHTML = '<option value="">-- Escolha seu bairro --</option>';
-  CONFIG.bairros.forEach((b) => {
+  ordenados.forEach((b) => {
     const opt = document.createElement('option');
-    opt.value = b.taxa;
+    opt.value = calcularTaxaBairro(b);
     opt.dataset.nome = b.nome;
-    opt.textContent = `${b.nome} (+${R(b.taxa)})`;
+    opt.textContent = `${b.nome} (+${R(calcularTaxaBairro(b))})`;
     selectBairro.appendChild(opt);
   });
 }
@@ -335,6 +404,13 @@ function alternarTipoEntrega() {
     atualizarTaxaPorBairro();
   }
   updateCart();
+}
+
+// Mostra o campo de troco só quando o pagamento é em dinheiro
+function alternarPagamento() {
+  const dinheiro = $('pagamento').value === 'Dinheiro';
+  $('troco').style.display = dinheiro ? 'block' : 'none';
+  if (!dinheiro) $('troco').value = '';
 }
 
 function atualizarTaxaPorBairro() {
@@ -373,11 +449,17 @@ function abrirModalFracao() {
   renderizarConteudoModalFracao();
 }
 
+// Ingredientes de um sabor (pelo código), para mostrar na janela de montar pizza
+function descricaoSabor(cod) {
+  for (const cat of CONFIG.categorias) {
+    const item = cat.itens.find((it) => it[0] === cod);
+    if (item) return item[2];
+  }
+  return '';
+}
+
 function renderizarConteudoModalFracao() {
   const modal = $('modal-fracao');
-  const catSalgadas = CONFIG.categorias.find((c) => c.id === 'salgadas');
-  const catDoces = CONFIG.categorias.find((c) => c.id === 'doces');
-  const todasAsPizzas = [...catSalgadas.itens, ...catDoces.itens];
 
   let saboresHtml = '';
   for (let i = 0; i < montagemAtual.qtdSabores; i++) {
@@ -385,9 +467,11 @@ function renderizarConteudoModalFracao() {
     saboresHtml += `
       <div class="sabor-row">
         <label><strong>Sabor ${i + 1}:</strong></label>
-        <select class="select-sabor" data-index="${i}">
-          ${todasAsPizzas.map(([c, n, d, p]) => `<option value="${c}" ${saborAtual[0] === c ? 'selected' : ''}>#${c} - ${n} (${R(p)})</option>`).join('')}
-        </select>
+        <button type="button" class="escolher-sabor" onclick="abrirEscolhaSabor(${i})">
+          <span class="es-nome">#${saborAtual[0]} - ${saborAtual[1]} (${R(saborAtual[2])})</span>
+          <span class="es-desc">${descricaoSabor(saborAtual[0])}</span>
+          <span class="es-trocar">Trocar sabor ▾</span>
+        </button>
       </div>
     `;
   }
@@ -413,16 +497,77 @@ function renderizarConteudoModalFracao() {
       <button class="close" onclick="$('modal-fracao').classList.remove('show')">Cancelar</button>
     </div>
   `;
+}
 
-  modal.querySelectorAll('.select-sabor').forEach((sel) => {
-    sel.onchange = (e) => {
-      const idx = parseInt(e.target.dataset.index);
-      const cod = e.target.value;
-      const itemData = todasAsPizzas.find((it) => it[0] === cod);
-      montagemAtual.sabores[idx] = [itemData[0], itemData[1], itemData[3]];
-      document.getElementById('preview-preco').textContent = 'Preço calculado: ' + R(calcularPrecoAtual());
+// Lista de sabores com ingredientes e busca, aberta ao tocar em "Trocar sabor"
+function abrirEscolhaSabor(idx) {
+  let picker = $('escolha-sabor');
+  if (!picker) {
+    picker = document.createElement('div');
+    picker.id = 'escolha-sabor';
+    picker.className = 'veil';
+    picker.onclick = (e) => {
+      if (e.target === picker) picker.classList.remove('show');
+    };
+    document.body.appendChild(picker);
+  }
+  const atual = (montagemAtual.sabores[idx] || montagemAtual.sabores[0])[0];
+
+  picker.innerHTML = `
+    <div class="sheet picker-sheet" role="dialog" aria-label="Escolher sabor ${idx + 1}">
+      <h2>Escolha o sabor ${idx + 1}</h2>
+      <input type="text" class="picker-busca" placeholder="🔍 Buscar sabor ou ingrediente (ex: bacon)">
+      <div class="picker-lista">
+        ${['salgadas', 'doces']
+          .map((catId) => {
+            const cat = CONFIG.categorias.find((c) => c.id === catId);
+            return `<h3 class="picker-cat">${cat.nome}</h3>` +
+              cat.itens
+                .map(([c, n, d, p]) => `
+                  <button type="button" class="picker-item${c === atual ? ' atual' : ''}" data-cod="${c}" data-busca="${`${c} ${n} ${d}`.toLowerCase()}">
+                    <span class="pi-topo"><strong>#${c} ${n}</strong><span class="pi-preco">${R(p)}</span></span>
+                    <span class="pi-desc">${d}</span>
+                  </button>`)
+                .join('');
+          })
+          .join('')}
+      </div>
+      <button type="button" class="close" onclick="$('escolha-sabor').classList.remove('show')">← Voltar</button>
+    </div>
+  `;
+
+  picker.querySelectorAll('.picker-item').forEach((btn) => {
+    btn.onclick = () => {
+      const cod = btn.dataset.cod;
+      const todas = CONFIG.categorias.filter((c) => c.isPizzaType).flatMap((c) => c.itens);
+      const it = todas.find((x) => x[0] === cod);
+      montagemAtual.sabores[idx] = [it[0], it[1], it[3]];
+      picker.classList.remove('show');
+      renderizarConteudoModalFracao();
     };
   });
+
+  const busca = picker.querySelector('.picker-busca');
+  busca.oninput = () => {
+    const q = busca.value.toLowerCase().trim();
+    picker.querySelectorAll('.picker-item').forEach((el) => {
+      el.style.display = el.dataset.busca.includes(q) ? '' : 'none';
+    });
+    // Esconde o título da categoria quando nenhum sabor dela aparece na busca
+    picker.querySelectorAll('.picker-cat').forEach((h) => {
+      let el = h.nextElementSibling;
+      let algum = false;
+      while (el && el.classList.contains('picker-item')) {
+        if (el.style.display !== 'none') algum = true;
+        el = el.nextElementSibling;
+      }
+      h.style.display = algum ? '' : 'none';
+    });
+  };
+
+  picker.classList.add('show');
+  const sel = picker.querySelector('.picker-item.atual');
+  if (sel) sel.scrollIntoView({ block: 'center' });
 }
 
 function mudarQtdSabores(qtd) {
@@ -449,7 +594,10 @@ function salvarPizzaMontada() {
   const nomesSabores = montagemAtual.sabores.map((s) => `#${s[0]} ${s[1]}`).join(' / ');
   const nomeCompleto = `Pizza ${montagemAtual.tamanho} (${montagemAtual.sabores.length} Sabor${montagemAtual.sabores.length > 1 ? 'es' : ''}: ${nomesSabores})`;
 
-  if (montagemAtual.indexEditando) {
+  // Ao editar, mantém a quantidade que o cliente já tinha escolhido
+  let qtdAnterior = 1;
+  if (montagemAtual.indexEditando && cart[montagemAtual.indexEditando]) {
+    qtdAnterior = cart[montagemAtual.indexEditando].q;
     delete cart[montagemAtual.indexEditando];
   }
 
@@ -465,7 +613,7 @@ function salvarPizzaMontada() {
       saboresOriginais: [...montagemAtual.sabores],
     };
   }
-  cart[chaveCarrinho].q++;
+  cart[chaveCarrinho].q += qtdAnterior;
 
   $('modal-fracao').classList.remove('show');
   updateCart();
@@ -569,9 +717,9 @@ function updateCart() {
     rowTaxa.style.borderRadius = '8px';
 
     if (tipo === 'retirada') {
-      rowTaxa.innerHTML = `<div><strong>🏪 Retirada no Balcão</strong></div><div style="font-weight:800; color:var(--green);">R$ 0,00</div>`;
+      rowTaxa.innerHTML = `<div><strong>🏪 Retirada no Balcão</strong></div><div style="font-weight:800; color:var(--green); white-space:nowrap;">R$ 0,00</div>`;
     } else {
-      rowTaxa.innerHTML = `<div><strong>🛵 Taxa de Entrega (${bairroSelecionado || 'Selecione o Bairro'})</strong></div><div style="font-weight:800; color:var(--red);">${R(taxaEntrega)}</div>`;
+      rowTaxa.innerHTML = `<div><strong>🛵 Taxa de Entrega (${bairroSelecionado || 'Selecione o Bairro'})</strong></div><div style="font-weight:800; color:var(--red); white-space:nowrap;">${R(taxaEntrega)}</div>`;
     }
     lista.appendChild(rowTaxa);
   }
@@ -590,24 +738,49 @@ function filterItems() {
   });
 }
 
+// Destaca o botão da categoria e centraliza ele na barra, sem mexer na rolagem da página
+let navTravada = false;
+let navTimer = null;
+
+function marcarNav(catId) {
+  document.querySelectorAll('nav button').forEach((b) => {
+    b.classList.toggle('on', b.id === 'btn-nav-' + catId);
+  });
+  const btn = $('btn-nav-' + catId);
+  if (btn) {
+    nav.scrollTo({ left: btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
+  }
+}
+
+function destravarNavQuandoParar() {
+  const destravar = () => {
+    clearTimeout(navTimer);
+    navTimer = setTimeout(() => {
+      navTravada = false;
+      window.removeEventListener('scroll', destravar);
+    }, 150);
+  };
+  window.addEventListener('scroll', destravar);
+  destravar();
+}
+
 const io = new IntersectionObserver(
   (entries) => {
     entries.forEach((e) => {
-      if (e.isIntersecting) {
-        const catId = e.target.id.replace('cat-', '');
-        document.querySelectorAll('nav button').forEach((b) => {
-          b.classList.toggle('on', b.id === 'btn-nav-' + catId);
-        });
-        const btnOn = $('btn-nav-' + catId);
-        if (btnOn) btnOn.scrollIntoView({ inline: 'center', block: 'nearest' });
+      if (e.isIntersecting && !navTravada) {
+        marcarNav(e.target.id.replace('cat-', ''));
       }
     });
   },
   { rootMargin: '-70px 0px -60% 0px' }
 );
 
-$('abrir').onclick = () => $('veil').classList.add('show');
+$('abrir').onclick = () => {
+  atualizarStatusLoja();
+  $('veil').classList.add('show');
+};
 $('fechar').onclick = () => $('veil').classList.remove('show');
+$('fechar-x').onclick = () => $('veil').classList.remove('show');
 $('veil').onclick = (e) => {
   if (e.target === $('veil')) $('veil').classList.remove('show');
 };
@@ -617,10 +790,18 @@ $('enviar').onclick = () => {
   const keys = Object.keys(cart);
   if (keys.length === 0) return;
 
+  if (!lojaAberta()) {
+    atualizarStatusLoja();
+    alert('Estamos fechados agora. Nosso horário: ' + CONFIG.info);
+    return;
+  }
+
   const nome = $('cli').value.trim();
   const end = $('end').value.trim();
   const obs = $('obs').value.trim();
   const tipo = $('tipo-entrega').value;
+  const pagamento = $('pagamento').value;
+  const trocoTexto = $('troco').value.trim();
 
   if (!nome) {
     alert('Por favor, preencha seu nome!');
@@ -634,6 +815,22 @@ $('enviar').onclick = () => {
     }
     if (!end) {
       alert('Por favor, preencha o endereço de entrega (Rua e Número)!');
+      return;
+    }
+  }
+
+  if (!pagamento) {
+    alert('Por favor, escolha a forma de pagamento!');
+    return;
+  }
+
+  // Confere o troco (aceita "100", "100,00" ou "R$ 100")
+  const totalPedido = keys.reduce((t, k) => t + cart[k].q * cart[k].preco, 0) + taxaEntrega;
+  let trocoPara = null;
+  if (pagamento === 'Dinheiro' && trocoTexto) {
+    trocoPara = parseFloat(trocoTexto.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+    if (isNaN(trocoPara) || trocoPara < totalPedido) {
+      alert('O valor do troco precisa ser maior que o total do pedido (' + R(totalPedido) + ').');
       return;
     }
   }
@@ -672,6 +869,10 @@ $('enviar').onclick = () => {
   }
 
   msg += `*TOTAL GERAL: ${R(totalGeral)}*\n\n`;
+  msg += `*Pagamento:* ${pagamento}\n`;
+  if (pagamento === 'Dinheiro') {
+    msg += trocoPara ? `*Troco para:* ${R(trocoPara)} (levar ${R(trocoPara - totalGeral)} de troco)\n` : `*Troco:* não precisa\n`;
+  }
 
   const url = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
 
@@ -685,12 +886,17 @@ $('enviar').onclick = () => {
   $('cli').value = '';
   $('end').value = '';
   $('obs').value = '';
+  $('pagamento').value = '';
+  alternarPagamento();
 
   // 4. Atualiza a tela e fecha o modal de pedido
   updateCart();
   $('veil').classList.remove('show');
 };
 window.onload = () => {
+  document.title = 'Cardápio Digital · ' + CONFIG.nome;
+  atualizarStatusLoja();
+  setInterval(atualizarStatusLoja, 60000);
   buildMenu();
   carregarListaBairros();
   CONFIG.categorias.forEach((cat) => {

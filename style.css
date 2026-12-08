@@ -29,15 +29,16 @@ body {
 /* Header & Identidade Visual */
 .top {
 
+    background-color: var(--red);
     background-image:
+        radial-gradient(circle at 15% 20%, rgba(245, 197, 66, 0.35) 0 60px, transparent 61px),
+        radial-gradient(circle at 85% 80%, rgba(46, 107, 58, 0.55) 0 90px, transparent 91px),
         linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
         linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
         linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
         linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
-    background-size: 20px 20px;
-    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
-    padding: 24px 16px 28px;
-    text-align: center;
+    background-size: auto, auto, 20px 20px, 20px 20px, 20px 20px, 20px 20px;
+    background-position: 0 0, 0 0, 0 0, 0 10px, 10px -10px, -10px 0px;
     position: relative;
     overflow: hidden;
     padding: 30px 16px 34px;
@@ -107,6 +108,34 @@ body {
     padding: 6px 10px;
     border-radius: 8px;
     display: inline-block;
+}
+
+.horario {
+    font-size: 0.82rem;
+    margin-top: 6px;
+    color: var(--green);
+    font-weight: 800;
+}
+
+.horario.fechado {
+    color: var(--red);
+}
+
+.aviso-fechado {
+    background: #fdecea;
+    border: 1px solid #f5c2bd;
+    color: var(--red-dark);
+    font-weight: 800;
+    font-size: 0.9rem;
+    padding: 10px 12px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+}
+
+.send:disabled {
+    background: #9e9e9e;
+    box-shadow: none;
+    cursor: not-allowed;
 }
 
 /* Nav Categorias Sticky */
@@ -364,7 +393,7 @@ main {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-none;
+    flex: none;
 }
 
 .qty button {
@@ -458,6 +487,124 @@ main {
     background: #fff;
     margin-top: 4px;
     outline: none;
+}
+
+.escolher-sabor {
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-top: 4px;
+    cursor: pointer;
+    font-family: 'Nunito', sans-serif;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.escolher-sabor:focus-visible,
+.picker-item:focus-visible {
+    outline: 3px solid var(--green);
+    outline-offset: 2px;
+}
+
+.es-nome {
+    font-weight: 800;
+    font-size: 0.92rem;
+    color: var(--ink);
+}
+
+.es-desc {
+    font-size: 0.82rem;
+    color: #6a584d;
+    line-height: 1.35;
+}
+
+.es-trocar {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--red);
+    margin-top: 2px;
+}
+
+#escolha-sabor {
+    z-index: 40;
+}
+
+.picker-sheet {
+    display: flex;
+    flex-direction: column;
+    height: 90vh;
+}
+
+.picker-busca {
+    width: 100%;
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+    font: 600 16px 'Nunito', sans-serif;
+    margin-bottom: 10px;
+    outline: none;
+}
+
+.picker-busca:focus {
+    border-color: var(--green);
+}
+
+.picker-lista {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.picker-cat {
+    font-family: 'Alfa Slab One', Georgia, serif;
+    font-weight: 400;
+    color: var(--green);
+    font-size: 1rem;
+    margin: 12px 0 6px;
+}
+
+.picker-item {
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    font-family: 'Nunito', sans-serif;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.picker-item.atual {
+    border: 2px solid var(--green);
+    background: #f1f8f2;
+}
+
+.pi-topo {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.9rem;
+    color: var(--ink);
+}
+
+.pi-preco {
+    font-weight: 800;
+    color: var(--green);
+    white-space: nowrap;
+}
+
+.pi-desc {
+    font-size: 0.82rem;
+    color: #6a584d;
+    line-height: 1.35;
 }
 
 .select-sabor:focus {

@@ -3,6 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Cardápio digital da Zipittus Pizzaria Forno à Lenha. Monte sua pizza e peça pelo WhatsApp, com entrega ou retirada.">
+<meta property="og:title" content="Zipittus Pizzaria Forno à Lenha · Cardápio Digital">
+<meta property="og:description" content="Monte sua pizza e peça pelo WhatsApp. Quarta a domingo, das 18h às 22h30.">
+<meta name="theme-color" content="#C62828">
+<link rel="icon" type="image/png" href="img/logo.png">
 <title>Cardápio Digital · Zipittus Pizzaria Forno à Lenha</title>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -10,11 +15,11 @@
 <body>
 
 <header class="top">
-  <img src="img/pizza.png" alt="Fundo Pizzaria" class="bg-pizza-img">
   <div class="plate">
     <img src="img/logo.png" alt="Logo da Pizzaria" class="logo-svg" >
     <span class="badge-tag">🔥 FORNO À LENHA</span>
     <p class="info" id="info">Molho de tomate artesanal, orégano e azeitonas pretas</p>
+    <p class="horario" id="horario"></p>
     <div class="sub-info">💡 P = R$ 5,00 a menos | M = R$ 2,00 a menos (em relação à Grande)</div>
   </div>
 </header>
@@ -39,9 +44,11 @@
   <div class="sheet" role="dialog" aria-label="Seu pedido">
    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
       <h2 style="margin: 0;">📋 Seu Pedido</h2>
-      <button onclick="Object.keys(cart).forEach(k => delete cart[k]); updateCart(); document.getElementById('veil').classList.remove('show');" style="background: none; border: none; font-size: 1.8rem; font-weight: 900; color: var(--red); cursor: pointer; padding: 0 4px; line-height: 1;" aria-label="Limpar e Fechar">&times;</button>
+      <button id="fechar-x" type="button" style="background: none; border: none; font-size: 1.8rem; font-weight: 900; color: var(--red); cursor: pointer; padding: 0 4px; line-height: 1;" aria-label="Fechar">&times;</button>
     </div>
     
+    <div class="aviso-fechado" id="aviso-fechado" hidden></div>
+
     <div id="lista"></div>
 
     <!-- SELEÇÃO DE ENTREGA OU RETIRADA -->
@@ -69,6 +76,17 @@
     <input id="cli" placeholder="Seu Nome Completo" autocomplete="name">
     <input id="end" placeholder="Rua, Número e Complemento" autocomplete="street-address">
     <input id="obs" placeholder="Observações (ex: sem cebola, entregar no portão)">
+
+    <!-- FORMA DE PAGAMENTO -->
+    <label for="pagamento" style="font-size: 0.85rem; font-weight: 800; color: var(--ink); display: block; margin-bottom: 4px;">💳 Forma de Pagamento:</label>
+    <select id="pagamento" onchange="alternarPagamento()" style="width: 100%; border: 2px solid var(--line); border-radius: 12px; padding: 10px; font: 600 0.9rem 'Nunito', sans-serif; background: #fff; outline: none; margin-bottom: 10px;">
+      <option value="">-- Escolha como vai pagar --</option>
+      <option value="Pix">Pix</option>
+      <option value="Cartão de Crédito">Cartão de Crédito (maquininha)</option>
+      <option value="Cartão de Débito">Cartão de Débito (maquininha)</option>
+      <option value="Dinheiro">Dinheiro</option>
+    </select>
+    <input id="troco" inputmode="decimal" placeholder="Troco para quanto? (opcional, ex: 100)" style="display: none;">
     <button class="send" id="enviar"><span>📲 Enviar Pedido via WhatsApp</span></button>
     <button class="close" id="fechar">← Continuar escolhendo</button>
   </div>
