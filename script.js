@@ -10,10 +10,10 @@ const CONFIG = {
     abre: '18:00',
     fecha: '22:30',
   },
-  whatsapp: '5519991705884', // número de TESTE. Número da pizzaria: '5519995868821'
+  whatsapp: '5519995868821', // WhatsApp da pizzaria, (19) 99586-8821
 
   // MODO TESTE: true = aceita pedidos mesmo com a loja fechada.
-  // ⚠️ Antes de lançar para os clientes, volte para false e troque o número acima.
+  // ⚠️ Antes de lançar para os clientes, volte para false.
   modoTeste: true,
 
   /* TAXA DE ENTREGA POR DISTÂNCIA
