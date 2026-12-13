@@ -721,3 +721,21 @@ main {
     font-weight: 800;
     color: var(--green);
 }
+
+/* Aviso do calzone */
+.calzone-aviso {
+    background: #fff8e1;
+    border: 1px dashed #f5c542;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    font-size: 0.9rem;
+    color: var(--ink);
+    line-height: 1.4;
+}
+
+.calzone-dica {
+    font-size: 0.82rem;
+    color: #6a584d;
+    margin: 4px 0 8px;
+}
